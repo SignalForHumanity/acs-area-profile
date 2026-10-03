@@ -1,0 +1,15 @@
+[package]
+name = "acs-area-profile"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.88"
+description = "Combine Census ACS 5-year estimates for a multi-tract or multi-ZIP service area, with margins of error"
+license = "MIT OR Apache-2.0"
+repository = "https://github.com/SignalForHumanity/acs-area-profile"
+readme = "README.md"
+
+[dependencies]
+ureq = "2"
+
+[profile.release]
+strip = true
