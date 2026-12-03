@@ -17,7 +17,13 @@ SNAP, how many lack health insurance or a car. A small nonprofit's service
 area is rarely one Census geography. data.census.gov shows one geography at
 a time and will not combine them, so people paste tract figures into a
 spreadsheet, average the percentages (wrong), drop the margins of error, or
-fall back on the county figure. Tools that do combine areas (SparkMap custom
+fall back on the county figure. The same gap hits language access plans:
+Title VI programs, housing finance agencies and state language-access laws
+ask how many people in *the area you serve* speak English less than "very
+well", by language, and whether any language group reaches a threshold such
+as 5 % or 1,000 people. The Justice Department's free LEP.gov Language Map
+App, which many plans relied on for that number, has been offline since
+July 2025. Tools that do combine areas (SparkMap custom
 areas, PolicyMap, Social Explorer) need a paid subscription; the free route
 (tidycensus) needs R and an API key.
 
@@ -85,6 +91,59 @@ Options:
 - `--base-url URL`: summary-file base URL (default
   `https://www2.census.gov/programs-surveys/acs/summary_file`), for a mirror.
 
+- `--languages`: also print people aged 5+ who speak English less than
+  "very well" (limited English proficient, LEP) for each of the 12
+  language groups in table C16001, largest first, and which groups reach a
+  language-access threshold (see below). With `--csv`, these rows are
+  appended to the CSV with ids starting `lep_`, the verdict in the `note`
+  column. Without `--languages` the output is exactly as before.
+- `--lep-threshold P,N`: the threshold for `--languages` (implies it): a
+  group qualifies at `P` percent of the population 5+ **or** `N` persons,
+  whichever is less. Default `5,1000`, the "safe harbor" figure in the
+  federal LEP guidance that many Title VI language assistance plans still
+  use. Use your own program's rule, e.g. `--lep-threshold 5,500`.
+
+### Language groups and thresholds (`--languages`)
+
+```sh
+acs-area-profile -f service-area.txt --languages
+```
+
+```
+Language groups at 5% or 1,000 LEP persons, whichever is less:
+  Spanish                                    467 (9.4%)  yes, but within the margin of error
+```
+
+Each group gets one of four verdicts, using its 90 % margin of error:
+
+| Verdict | Meaning |
+|---|---|
+| `yes` | meets the threshold even at the low end of the margin |
+| `yes, but within the margin of error` | the estimate meets it, the low end does not |
+| `possibly (within the margin of error)` | the estimate falls short, the high end meets it |
+| `no` | not listed in the text; shown in the CSV |
+
+If C16001 is not available for part of the area (for example a block
+group), the text says so instead of listing groups.
+
+Things to know before deciding what to translate:
+
+- C16001 groups languages. "Spanish", "Korean", "Vietnamese", "Arabic",
+  "Tagalog" and "Chinese" are single languages (or one written language);
+  "French, Haitian, or Cajun" (French and Haitian Creole are different
+  languages), "Other Indo-European", "Other Asian and Pacific Island",
+  "German or other West Germanic", "Russian, Polish, or other Slavic" and
+  "Other and unspecified" bundle several, and are marked as such. A group can meet a
+  threshold without any one language in it doing so. Table B16001 splits
+  them into about 40 languages but is published only for counties, large
+  places and states (look it up on data.census.gov).
+- The denominator is everyone 5 and over who lives in the area. If the
+  people you serve are a narrower group (riders, tenants, patients), adjust
+  with your own data; that is what the four-factor analysis is for.
+- Thresholds come from guidance that has been changing since Executive
+  Order 14224 (March 2025). The tool reports numbers against the threshold
+  you give it; it does not tell you what the law requires of you.
+
 ### Indicators
 
 Population and households; under 18 and 65+; Hispanic or Latino and
@@ -116,7 +175,7 @@ U.S. Census Bureau, American Community Survey 5-year **table-based summary
 files**, `https://www2.census.gov/programs-surveys/acs/summary_file/YEAR/table-based-SF/data/5YRData/`.
 These are public, need no API key, and are sorted by GEO_ID, so the tool
 binary-searches them with HTTP range requests and downloads only the block
-of rows it needs (typically a few megabytes for a county's tracts, 14 tables,
+of rows it needs (typically a few megabytes for a county's tracts, 14 tables (15 with `--languages`),
 about 10 seconds). Nothing about you or your area is sent anywhere except
 which byte ranges of these public files are read.
 
@@ -144,6 +203,8 @@ which byte ranges of these public files are read.
 - If you mix geography types (say a county and tracts inside it), people
   are counted twice. The tool warns but cannot detect geographic overlap
   between different types.
+- `--languages` uses the 12 C16001 language groups, not individual
+  languages (see above), and C16001 is not published for block groups.
 - Not legal or eligibility advice: programs such as CDBG low/moderate
   income area benefit use HUD's LMISD data, not these ACS tables.
 

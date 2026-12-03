@@ -1,140 +1,158 @@
 ---
 slug: acs-area-profile
-title: CLI that combines Census ACS estimates for a nonprofit's multi-tract or multi-ZIP service area, with correct margins of error
-verdict: build
+title: CLI that combines Census ACS estimates for a multi-tract or multi-ZIP service area, with correct margins of error and LEP counts by language
+verdict: revamp
 ---
+
+This revamp extends the earlier write-up for `acs-area-profile`
+(`/ledger/acs-area-profile.md`). Everything in that write-up still holds;
+this one adds the language-access need from the leads list.
 
 ## Problem
 
-Grant applications, community needs assessments and CDBG applications ask
-for numbers about a *service area*: "What share of people in the area you
-serve live below poverty? How many households lack a car? What share of
-residents have no health insurance?" A small nonprofit's service area is
-almost never a single Census geography. It is a handful of ZIP codes, a
-group of tracts that make up a neighborhood, or three counties.
+**Original need (unchanged).** Grant applications, community needs
+assessments and CDBG applications ask for numbers about a *service area*,
+which for a small nonprofit is almost never one Census geography: it is a
+handful of tracts or ZIP codes. data.census.gov shows one geography at a
+time, so people average percentages across tracts (which the Texas GLO CDBG
+guidance forbids), drop margins of error, or quote the county figure.
+Sources: r/datasets w3sb2u, r/gis kfnotz, Texas GLO "Using Census Data and
+Surveys", Census Bureau grant-writing webinars (all linked in the earlier
+write-up).
 
-data.census.gov shows one geography at a time and will not combine them.
-So people copy each tract into a spreadsheet and then make the classic
-mistakes: they average percentages across tracts (the Texas GLO CDBG
-guidance warns explicitly that "percentages shall not be averaged across
-multiple geographies"), they drop margins of error, or they give up and
-quote the county figure, which hides exactly the concentrated need the
-grant is about.
+**New need.** Organizations that receive federal money (transit agencies,
+housing providers, cities running CDBG, nonprofits) write Title VI
+language assistance plans, and state housing finance agencies and state
+language-access laws ask for the same thing. Factor 1 of the "four-factor
+analysis" is the number and share of people with limited English
+proficiency (LEP, "speak English less than very well") *in the area served*,
+by language, compared with a threshold, usually "5 % or 1,000 persons,
+whichever is less" for translating vital documents. Two things go wrong:
 
-Sources of the need:
+- When the service area is not a county, county LEP counts don't fit, and
+  data.census.gov gives table C16001 one tract at a time. Lead from
+  `/leads.md`: LifeWorks' 2026 Title VI plan, "Transit agencies and
+  nonprofits whose service area is not a county cannot use county LEP
+  counts for the safe-harbor test",
+  https://www.lifeworks.org/wp-content/uploads/2026/10/Title-VI-Plan-Language-Assistance-Plan.pdf
+  The NCHFA guidance (Feb 2026,
+  https://www.nchfa.com/sites/default/files/2026-02/18/NCHFAGuidanceforDevelopingaFourFactorAnalysisandLAP.pdf)
+  tells applicants to start from county totals for the 5 % test.
+- The free tool many plans used for this, the DOJ Civil Rights Division's
+  **LEP.gov Language Map App**, is gone. "To implement Executive Order
+  14224 ... the Department of Justice has temporarily suspended the
+  operations of lep.gov" (https://www.lep.gov/maps, since July 2025). The
+  CMS "Guide to Developing a Language Access Plan" and many state guides
+  still point to it.
 
-- r/datasets, "How do I combine data from multiple census tracts into one
-  estimate that reflects a large neighborhood?"
-  https://www.reddit.com/r/datasets/comments/w3sb2u/ (answer:
-  "data.census.gov won't combine estimates for you").
-- r/gis, "ACS and Census Data - # of people in Tract": collecting
-  demographics per ZIP and per tract "to use in applying for grants for a
-  non-profit that serves disadvantaged neighborhoods".
-  https://www.reddit.com/r/gis/comments/kfnotz/
-- Texas GLO, "Using Census Data and Surveys" (CDBG grant administration):
-  https://www.glo.texas.gov/sites/default/files/resources/cdr/documents/grant-administration/grant-implementation/infrastructure-forms/app-using-census-data-and-surveys_11-20-2018.pdf
-- The Census Bureau runs recurring webinars just for grant writers
-  ("Using Census Bureau Data for Grant Writing",
-  https://www.census.gov/data/academy/webinars/2022/back-to-data-basics-series/using-census-data-for-grant-writing.html)
-  and on "Calculating Margins of Error the ACS Way", because this is where
-  people get stuck.
+Plans are still being written: Houston Downtown Management District
+(Aug 2026), PPACG (July 2026), Lowell RTA (June 2026, using C16001), Yolo
+County Transportation District (Dec 2025). FTA still lists Circular
+4702.1B, which asks for a language assistance plan (per
+ariananexus.com's Sept 2026 summary), and state laws and funders keep
+their own thresholds.
 
 ## Who benefits
 
-Grant writers and program staff at small nonprofits, food pantries, free
-clinics, tenant and neighborhood groups, small-town staff writing CDBG
-applications, and the volunteer "data person" who helps them (a board
-member, a Code for America brigade volunteer, a university service-learning
-student). They find it the way they find other free tools: a link in a
-grant-writing or civic-tech forum, a library data guide, or a search for
-"combine census tracts margin of error". They run one command with the list
-of tracts, ZIPs (ZCTAs) or counties they serve and paste the result into the
-application.
+The original users (grant writers, small-town staff, tenant and
+neighborhood groups, the volunteer "data person"), plus the civil-rights or
+planning staffer at a small transit agency, housing authority, LIHTC
+developer or nonprofit who writes the Title VI or language access plan
+without a GIS department or a consultant. They find it through the existing
+README, searches like "LEP population by census tract service area" or
+"Language Map App replacement", and civic-tech and planning forums. They
+add `--languages` to the command they already run on their list of tracts.
 
 ## Existing solutions
 
-- **data.census.gov** (https://data.census.gov): free, authoritative, but one
-  geography at a time; no aggregation, no derived MOEs.
-- **Census Data API** (https://api.census.gov): as of 2026 every request
-  without a key is redirected to `missing_key.html`. A key is free, but it is
-  another sign-up step, and the API still returns per-geography rows that
-  must be combined by hand.
-- **Census Reporter** (https://censusreporter.org): excellent single-place
-  profiles. Custom aggregation exists only for 2020 decennial counts, not
-  ACS topics like poverty, insurance or SNAP.
-- **MCDC ACS Profiles** (https://mcdc.missouri.edu/applications/acs/profiles/):
-  free, shows up to four areas side by side; does not combine them. MCDC
-  CAPS aggregates only circles around a point.
-- **SparkMap Community Needs Assessment** (https://sparkmap.org/pricing/):
-  the closest fit, but "select multiple counties at a time with a paid
-  SparkMap Subscription" and ZIP-level custom areas need the Premium Annual
-  plan.
-- **PolicyMap, Social Explorer, SimplyAnalytics, Esri Community Analyst /
-  ACS Summarization app**: paid or need an ArcGIS Online organization.
-- **tidycensus** (R, https://walker-data.com/tidycensus/articles/margins-of-error.html)
-  with `moe_sum`/`moe_prop`, and **cwi** (CT Data Haven): correct, free, but
-  need R programming skills and an API key.
-- **Spreadsheets**: what people actually do; slow and error-prone (averaged
-  percentages, missing MOEs).
-- GitHub and crates.io: only general Census API clients
-  (`bamcensus-acs`) and one-off analysis notebooks; nothing that produces a
-  combined service-area profile.
+- **LEP.gov Language Map App** (DOJ): free and built for this, but
+  suspended since July 2025 (https://www.lep.gov/maps).
+- **data.census.gov, table C16001** (tract level) and the Census
+  "Detailed Language Spoken at Home" Excel tables (STP 224): free and
+  authoritative, but one geography at a time with no aggregation and no
+  derived MOEs. The FHWA "Title VI LEP Data Collection Walkthrough" and the
+  MoDOT "LEP Population Data Guide" (https://www.modot.org/media/29533)
+  teach exactly this click-and-copy process.
+- **B16001** (about 40 single languages): published only for counties,
+  large places and states (checked: the 2024 5-year file has no tract
+  rows).
+- **State GIS layers**, e.g. Washington's "Limited English Proficiency
+  Areas" (https://geo.wa.gov/datasets/waseocgis::limited-english-proficiency-areas),
+  ADOT's Title VI eMaps and California's language microdata dashboard:
+  one state each, a predominant language per tract, and no total for a
+  custom area.
+- **Census Reporter**: per-geography language tables; custom aggregation
+  only for decennial counts, not ACS.
+- **Esri Community Analyst, PolicyMap, Social Explorer, SparkMap custom
+  areas**: aggregate custom areas, but cost a subscription.
+- **tidycensus** (R): can do it with `moe_sum`/`moe_prop`, but needs R and
+  an API key.
+- **Consultants and language-service vendors**: what larger agencies use;
+  paid.
+- GitHub (`limited english proficiency census`, `LEP four factor
+  analysis`, `language spoken at home C16001`) and crates.io (`census
+  language`, `limited english`, `acs census`): nothing that produces LEP by
+  language for a combined area; only one-off analysis repos and general
+  Census API clients.
 
 ## Why build anything
 
-The free tools do not combine geographies; the tools that do cost a
-subscription or need R plus an API key. No free tool turns "these 14 tracts"
-into one table of standard grant indicators with Census-approved MOE
-approximations and a reliability flag. The data itself is free and keyless:
-the Census Bureau publishes table-based ACS summary files on www2.census.gov,
-sorted by geography ID and served with HTTP range support, so a small tool
-can fetch only the rows it needs.
+The free tool built for this is offline, and the free remaining sources
+work one tract at a time. `acs-area-profile` already does the hard part:
+it reads the exact rows from the Census summary files with no API key and
+combines them with Census-approved MOE formulas. The LEP-by-language count
+is one more table (C16001) through the same pipeline, plus the threshold
+check people otherwise do by hand. A separate tool would duplicate all of
+that, so the right move is to extend this one.
 
 ## Smallest useful intervention
 
-One command, `acs-area-profile`, that takes a list of geographies
-(tracts, block groups, counties, places, county subdivisions, ZCTAs, or
-"all tracts in county X"), fetches the matching rows from the ACS 5-year
-table-based summary files (byte-range requests, no key; or from local
-copies of the files for offline use), and prints one combined profile of
-about 25 standard indicators: population, age, race/ethnicity, poverty
-(100 %, 185 %, 200 % of the poverty line), child poverty, disability,
-uninsured, SNAP, limited-English households, unemployment, no high-school
-diploma, veterans, households without a vehicle, renter cost burden, and an
-interpolated median household income. Each indicator has its estimate, MOE
-(Census Bureau approximation formulas, including the zero-estimate rule),
-coefficient of variation and a plain reliability label. Optional CSV output.
+**Existing (kept exactly as it was):** one command combining about 25
+standard indicators for a list of tracts, block groups, counties, places,
+county subdivisions, ZCTAs or "all tracts in county X", with MOE, CV and a
+reliability label, plus optional CSV.
+
+**Added:** a `--languages` flag that also fetches C16001 and prints
+population 5+, total LEP persons, and LEP persons for each of the 12
+language groups (largest first) with MOE and CV, then lists the groups
+that reach the threshold: `yes`, `yes, but within the margin of error` or
+`possibly (within the margin of error)`. The groups that bundle several
+languages are marked as such. `--lep-threshold P,N` sets the rule
+(default 5 % or 1,000). With `--csv` the language rows are appended in the
+same 13 columns. Without the flag, output does not change.
 
 ## Success criterion
 
-- Unit tests reproduce the Census Bureau's MOE formulas for sums,
-  proportions (including the fallback to the ratio formula) and the
-  zero-estimate rule, checked by hand.
-- The range-search reader finds exactly the requested rows in a synthetic
-  sorted file at any chunk size, including first and last lines.
-- A real run for a group of tracts takes under a minute on a home
-  connection and transfers a few megabytes, not the gigabyte of full files.
-- A volunteer goes from a list of tract or ZIP codes to a pasteable table
-  with one command.
+- Original criteria still pass (MOE formula tests, range-search tests,
+  one-command profile in under a minute).
+- Unit tests check the C16001 line numbers against the Census table shell,
+  the combined counts and sort order, all four threshold verdicts
+  including the exact boundary, and threshold parsing.
+- An end-to-end test on fixture files shows `--languages` appends the
+  language rows to the CSV, and the existing test shows the CSV stays
+  unchanged without it.
+- A live run for all 2,500 Los Angeles County tracts returns
+  LEP-by-language for the whole county in one command. Checked: Spanish
+  1,458,491 of 9,307,645 people 5+.
 
 ## Maintenance
 
-No server and no key. Each December the Census Bureau releases a new 5-year
-file; users pass `--year`. What could break it: the Bureau changing the
-summary-file URL layout or the file format (it changed once, in 2021, to the
-current table-based format), or renumbering table cells (the tool checks
-column headers and fails clearly when a cell is missing). Indicator
-definitions are a short table in one source file, so updating them is a
-small edit.
+Same as before: no server and no key. One more table file per run. What
+could break it: the Census Bureau changing the table-based summary-file
+layout or URL (`--base-url` and `--data-dir` are the workarounds), or
+reshaping C16001's language groups. C16001 has kept these 12 groups since
+2016, and a unit test pins the line numbers. Thresholds are user-supplied,
+so changes in federal guidance need no code change.
 
 ## Decision
 
-Build. The need is sourced and recurring, the free tools stop at one
-geography, and the tools that combine geographies are paid or require R and
-an API key. A single binary that reads the Census Bureau's own keyless files
-and applies the Bureau's own MOE formulas fills exactly that gap.
-
-## Also considered
-
-- ranked-choice-board-election-tally (tally RCV/STV ballots from Google Forms for clubs and co-ops): RCV123, rankedvote.co guides, OpaVote and RCTab already do it for free.
-- resource-directory-link-check (find dead websites in a community resource guide CSV): generic link checkers such as lychee already accept a file of URLs.
+**Revamp.** The lead (LEP counts for non-county service areas) is real and
+sourced, and it has new evidence: the DOJ Language Map App went offline in
+July 2025, and the federal LEP guidance was rescinded in March 2026 while
+plans are still being written under FTA's circular and state rules. The
+need sits next to `acs-area-profile`'s, combining ACS tables for a custom
+area with correct MOEs, so the verdict is to extend that tool rather than
+build a new one. The addition is opt-in: every existing command, flag,
+text output and CSV format behaves as before. The tool reports numbers
+against a threshold the user chooses. It is not legal advice, and the
+README says so.

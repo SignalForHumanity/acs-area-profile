@@ -1,6 +1,6 @@
 [package]
 name = "acs-area-profile"
-version = "0.1.0"
+version = "0.2.0"
 edition = "2024"
 rust-version = "1.88"
 description = "Combine Census ACS 5-year estimates for a multi-tract or multi-ZIP service area, with margins of error"
